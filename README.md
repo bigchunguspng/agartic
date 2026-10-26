@@ -8,7 +8,7 @@
 
 Simple web graphics editor with good keyboard controls.
 
-Currently in alpha stage.
+Currently in alpha stage. Usable on mobile as well.
 
 ## Goals
 
@@ -36,7 +36,6 @@ Currently in alpha stage.
 - Persistent UI state.
 - History import & export.
 - Save canvas contents as `JPEG`.
-- Mobile support (in progress).
 
 ## Contribution
 
