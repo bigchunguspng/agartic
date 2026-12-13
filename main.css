@@ -467,6 +467,9 @@ kbd {
         }
     }
 }
+.mode.active span {
+    font-weight: bold;
+}
 #butt_cv_vfl,
 #butt_cv_hfl {
     & img {

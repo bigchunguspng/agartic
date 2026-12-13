@@ -83,6 +83,10 @@
             <p>Hold <kbd>Alt</kbd> to subtract region</p>
             <h3 id="tips_laso_h2">When selection is defined…</h3>
             <p>Hold <kbd>Ctrl</kbd> to move selection</p>
+            <h3 id="tips_laso_h3">When resizing selection…</h3>
+            <p>Hold <kbd>Ctrl</kbd> to drag selection</p>
+            <p>Hold <kbd>Shift</kbd> to keep selection square</p>
+            <p>Hold <kbd>Alt</kbd> to anchor selection at center</p>
         </div>
         <div class="bs hide fast" id="tips_bs">
             <p>Scroll to resize brush</p>
@@ -181,8 +185,8 @@
     <button id="butt_cp_ok"    class="tool_pick"> <kbd class="w">Tab</kbd> <img src="img/icons/emblem-default.png"></button>
 
     <!-- PLACING IMAGE -->
-    <button id="butt_imgv_m_drag"  class="tool_imgv mode_drag" data-mode="drag_mode"> <kbd>x</kbd> <span>move</span></button>
-    <button id="butt_imgv_m_crop"  class="tool_imgv mode_crop" data-mode="crop_mode"> <kbd>c</kbd> <span>crop</span></button>
+    <button id="butt_imgv_m_drag"  class="tool_imgv mode" data-mode="drag_mode"> <kbd>x</kbd> <span>move</span></button>
+    <button id="butt_imgv_m_crop"  class="tool_imgv mode" data-mode="crop_mode"> <kbd>c</kbd> <span>crop</span></button>
     <button id="butt_imgv_zoom_1"  class="tool_imgv modal drag_mode"> <kbd class="w">A-1</kbd> <img src="img/icons/zoom-original.png"></button>
     <button id="butt_imgv_zoom_2"  class="tool_imgv modal drag_mode"> <kbd class="w">A-2</kbd> <img src="img/icons/zoom-fit-best.png"></button>
     <button id="butt_imgv_zoom_3"  class="tool_imgv modal drag_mode"> <kbd class="w">A-3</kbd> <img src="img/icons/zoom-fit-best.png"></button>
@@ -202,8 +206,9 @@
     <button id="butt_imgv_ok"      class="tool_imgv"> <kbd class="w">Tab</kbd> <img src="img/icons/emblem-default.png"></button>
 
     <!-- LASO -->
-    <button id="butt_laso_add"     class="tool_laso mode_add"> <img src="img/icons/list-add.png"><span>add</span></button>
-    <button id="butt_laso_sub"     class="tool_laso mode_sub"> <kbd class="w">Alt</kbd> <img src="img/icons/list-remove.png"><span>sub</span></button>
+    <button id="butt_laso_add"     class="tool_laso mode"> <kbd>1</kbd><span>add</span></button>
+    <button id="butt_laso_sub"     class="tool_laso mode"> <kbd>2</kbd><span>sub</span></button>
+    <button id="butt_laso_mov"     class="tool_laso mode"> <kbd>3</kbd><span>move</span></button>
 
     <!-- SELECTION ACTIONS -->
     <button id="butt_rect_cut"     class="tool_rect tool_laso"> <kbd class="w">C-x</kbd> <img src="img/icons/edit-cut.png"></button>
