@@ -82,6 +82,7 @@ const butt_imgv_rl  = document.getElementById('butt_imgv_rot_l');
 const butt_imgv_rr  = document.getElementById('butt_imgv_rot_r');
 const butt_imgv_px  = document.getElementById('butt_imgv_px');
 const butt_imgv_re  = document.getElementById('butt_imgv_restore');
+const butt_imgv_dp  = document.getElementById('butt_imgv_dup');
 const butt_imgv_c   = document.getElementById('butt_imgv_m_crop');
 const butt_imgv_x   = document.getElementById('butt_imgv_m_drag');
 
@@ -242,6 +243,7 @@ function SETUP_PANEL() {
         butt_imgv_rr  .title = 'Rotate 90° clockwise';
         butt_imgv_px  .title = 'Change image interpolation mode (smooth/sharp)';
         butt_imgv_re  .title = 'Restore';
+        butt_imgv_dp  .title = 'Duplicate (paste & copy in-place)';
         butt_rect_ct  .title = 'Cut selection';
         butt_rect_cp  .title = 'Copy selection';
         butt_rect_ex  .title = 'Extract (cut in-place)';
@@ -853,7 +855,7 @@ function SETUP_HISTORY_CTL() {
         if      (key_is(e, 'y^c' )) bind(e, butt_redo, history_redo);
         else if (key_is(e, 'z^cs')) bind(e, butt_redo, history_redo);
         else if (key_is(e, 'z^c' )) bind(e, butt_undo, history_undo);
-        if      (rect?.selected || laso?.selected) return;
+        if      (rect?.selected || laso?.selected || !imgv?.in_crop_mode) return;
         if      (key_is(e, 'd^c' )) bind(e, butt_nuke, history_clear);
     });
 }
@@ -2013,6 +2015,7 @@ function SETUP_IMAGE_PLACING() {
     butt_imgv_c .onclick = imgv_enter_crop_mode;
     butt_imgv_x .onclick = imgv_enter_drag_mode;
     butt_imgv_px.onclick = imgv_pixelated_toggle;
+    butt_imgv_dp.onclick = () => cd_draw_pasted_image(null, true);
     document.addEventListener('pointerdown', imgv_interaction_start);
     document.addEventListener('pointermove', imgv_interact);
     document.addEventListener('pointerup',   imgv_interaction_stop);
@@ -2054,6 +2057,8 @@ function SETUP_IMAGE_PLACING() {
             else if (key_is(e,     'k^ACS')) imgv_stretch_image(1,     arrow_zoom_speed(e)) || e.preventDefault();
             else if (key_is(e,     'i^ACS')) imgv_stretch_image(1 / arrow_zoom_speed(e), 1) || e.preventDefault();
             else if (key_is(e,     'o^ACS')) imgv_stretch_image(    arrow_zoom_speed(e), 1) || e.preventDefault();
+            if (imgv.in_crop_mode) return;
+            if      (key_is(e, 'd^c')) bind(e, butt_imgv_dp, () => cd_draw_pasted_image(null, true));
         }
     });
     in_imgv_rot.addEventListener('focus', () => imgv_rot_value_prev = imgv.rotate);
