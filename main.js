@@ -2585,8 +2585,9 @@ function laso_render_frame() {
     imgv_sel.style.width  = `${frame.w}px`;
     imgv_sel.style.height = `${frame.h}px`;
 }
-function laso_point(e) {
+function laso_point(e, clamp = true) {
     const p = getCanvasCursorXY(false, e);
+    if (!clamp) return new Vek2(p.x, p.y);
     return new Vek2(
         math_clamp(0, cw_true_w, p.x),
         math_clamp(0, cw_true_h, p.y)
@@ -2622,7 +2623,7 @@ function laso_move_start(e) {
     }
 }
 function laso_save_drag_snapshot(e) {
-    const cc = laso_point(e);
+    const cc = laso_point(e, !laso.is_dragging);
     laso.drag = new Vek2(cc.x - laso.curr.x, cc.y - laso.curr.y);
 }
 function laso_interact_drag(cc) {
@@ -2646,7 +2647,7 @@ function laso_apply_transform() {
 function laso_move_edit(e) {
     if (!laso || !(laso.is_dragging || laso.is_resizing)) return;
     if (laso.is_dragging && laso.mod_drag_canvas) return cw_drag();
-    const cc = laso_point(e);
+    const cc = laso_point(e, !laso.is_dragging);
     if (laso.is_dragging) {
         laso_interact_drag(cc);
     }
@@ -2739,11 +2740,13 @@ function laso_pointer_end(e) {
 }
 function laso_move_end(e) {
     const dragging_canvas = laso.is_dragging && laso.mod_drag_canvas;
-    let { x, y, w, h } = laso.curr;
-    laso.curr.x = math_clamp(0, cw_true_w, x);
-    laso.curr.y = math_clamp(0, cw_true_h, y);
-    laso.curr.w = math_clamp(0, cw_true_w - laso.curr.x, w - laso.curr.x + x);
-    laso.curr.h = math_clamp(0, cw_true_h - laso.curr.y, h - laso.curr.y + y);
+    if (laso.is_resizing) {
+        let { x, y, w, h } = laso.curr;
+        laso.curr.x = math_clamp(0, cw_true_w, x);
+        laso.curr.y = math_clamp(0, cw_true_h, y);
+        laso.curr.w = math_clamp(0, cw_true_w - laso.curr.x, w - laso.curr.x + x);
+        laso.curr.h = math_clamp(0, cw_true_h - laso.curr.y, h - laso.curr.y + y);
+    }
     if (!dragging_canvas) laso_apply_transform();
     if (dragging_canvas) cw_drag_disable();
     laso.bounds = laso_mask_bounds(laso.mask);
