@@ -1623,12 +1623,14 @@ function imgv_interaction_apply_mods(e) {
             // ~
         }
         if (!imgv.mod_drag_by_handle && e.ctrlKey) {
-            if (imgv.is_resizing) {
+            if (imgv.is_resizing || imgv.is_dragging && imgv.in_crop_mode) {
                 imgv_save_drag_snapshots();
             }
         }
         else if (imgv.mod_drag_by_handle && !e.ctrlKey) {
-            // ~
+            if (imgv.is_dragging && imgv.in_crop_mode) {
+                imgv_save_drag_snapshots();
+            }
         }
         if (!imgv.mod_drag_canvas && e.altKey) {
             if (imgv.is_dragging) cw_drag_enable() || cw_drag_start();
@@ -1736,7 +1738,8 @@ function imgv_curr_from_crop_real_c(crop_real_c) {
 function imgv_interact_crop_mode() { // CROP
     let cc = getCanvasCursorXY();
     if (imgv.is_dragging) {
-        imgv_interact_drag_cropping(cc);
+        if (imgv.mod_drag_by_handle) imgv_interact_drag_image(cc);
+        else imgv_interact_drag_cropping(cc);
         return true;
     }
     else if (imgv.is_resizing) {
