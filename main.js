@@ -2033,6 +2033,7 @@ function SETUP_IMAGE_PLACING() {
             else if (key_is(e, 'e^S')) bind(e, butt_imgv_rr, () => imgv_rotate(e.shiftKey ? +15 : +90));
             else if (key_is(e, 'F2' )) bind(e, butt_imgv_px, imgv_pixelated_toggle);
             else if (key_is(e, 'q^a')) fx_click(inputs_imgv, 0) || in_imgv_rot.focus() || e.preventDefault();
+            else if (key_is(e, 'v'   )) imgv_position_image(e, 0) || e.preventDefault();
             else if (key_is(e, '0^CA')) imgv_position_image(e, 0) || e.preventDefault();
             else if (key_is(e, '1^CA')) imgv_position_image(e, 1) || e.preventDefault();
             else if (key_is(e, '2^CA')) imgv_position_image(e, 2) || e.preventDefault();
