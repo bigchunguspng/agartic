@@ -692,6 +692,7 @@ async function history_load() {
             cursor.continue();
         };
     });
+    history_update_buttons();
     history_draw();
 }
 function history_draw(increment, size_override) {
@@ -765,6 +766,7 @@ async function history_write(item) {
     const id = history.length = history_len;
     history[id] = item;
     history_len++;
+    history_update_buttons();
     await db_set('history', id, item);
     await db_set('state', 'history_len', history_len);
     history_channel.postMessage({ type: 'append', id });
@@ -794,8 +796,13 @@ async function history_redo() {
         await history_move(true);
     }
 }
+function history_update_buttons() {
+    butt_undo.classList.toggle('off', history_len === 0);
+    butt_redo.classList.toggle('off', history_len >= history.length);
+}
 async function history_move(forward) {
     history_draw(forward);
+    history_update_buttons();
     await db_set('state', 'history_len', history_len);
     history_channel.postMessage({ type: 'cursor', value: history_len, });
 }
@@ -803,6 +810,7 @@ async function history_clear() {
     if (confirm('😳 NUKE THE WHOLE THING!?')) {
         history = [];
         history_len = 0;
+        history_update_buttons();
         cd_clear();
         const db = await db_open();
         {
@@ -820,19 +828,23 @@ function SETUP_HISTORY_SYNC() {
             history[message.id] = await db_get('history', message.id);
             history_len = message.id + 1;
             history_draw(true);
+            history_update_buttons();
         }
         else if (message.type === 'cursor') {
             history_len = message.value;
             history_draw();
+            history_update_buttons();
         }
         else if (message.type === 'clear') {
             history = [];
             history_len = 0;
+            history_update_buttons();
             cd_clear();
         }
     };
 }
 function SETUP_HISTORY_CTL() {
+    history_update_buttons();
     butt_undo.onclick = history_undo;
     butt_redo.onclick = history_redo;
     butt_nuke.onclick = history_clear;
@@ -2631,9 +2643,15 @@ function laso_history_commit(action) {
     laso_history.length = laso_history_index;
     laso_history.push(action);
     laso_history_index++;
+    laso_history_update_buttons();
     laso_rebuild_mask();
 }
+function laso_history_update_buttons() {
+    butt_laso_und.classList.toggle('off', laso_history_index === 0);
+    butt_laso_red.classList.toggle('off', laso_history_index >= laso_history.length);
+}
 function laso_history_update_ui() {
+    laso_history_update_buttons();
     tips_laso_h1.classList.toggle('on', !!laso?.drawing);
     tips_laso_h2.classList.toggle('on', !!laso?.selected && !laso?.drawing);
     tips_laso_h3.classList.remove('on');
@@ -2971,6 +2989,7 @@ function laso_selection_cut() {
     laso_cancel_selection();
 }
 function SETUP_LASO() {
+    laso_history_update_buttons();
     butt_laso_add.onclick = e => laso_set_mode('add',  e.altKey, e.ctrlKey);
     butt_laso_sub.onclick = e => laso_set_mode('sub',  e.altKey, e.ctrlKey);
     butt_laso_mov.onclick = e => laso_set_mode('move', e.altKey, e.ctrlKey);
