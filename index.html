@@ -78,6 +78,12 @@
             <p>Hold <kbd>Shift</kbd> to keep selection square</p>
             <p>Hold <kbd>Alt</kbd> to anchor selection at center</p>
         </div>
+        <div class="laso hide" id="tips_laso">
+            <h3 id="tips_laso_h1">When selecting…</h3>
+            <p>Hold <kbd>Alt</kbd> to subtract region</p>
+            <h3 id="tips_laso_h2">When selection is defined…</h3>
+            <p>Hold <kbd>Ctrl</kbd> to move selection</p>
+        </div>
         <div class="bs hide fast" id="tips_bs">
             <p>Scroll to resize brush</p>
         </div>
@@ -89,6 +95,7 @@
             <canvas id="canvas-draw"></canvas>
             <canvas id="canvas-over"></canvas>
             <canvas id="canvas-info"></canvas>
+            <canvas id="canvas-selx"></canvas>
         </div>
         <div id="imgv-wrapper" class="hide">
             <div id="imgv_sel" class="selection">
@@ -124,7 +131,7 @@
     <button id="tool_pick">   <kbd>c</kbd>              <img src="img/icons/color-picker.png"></button>
     <button id="butt_fill" class="TBA">   <kbd>f</kbd>    <span>fill  </span></button>
     <button id="tool_rect">   <kbd>r</kbd>              <img src="img/icons/path-mode-polyline-paraxial.png"></button>
-    <button id="tool_laso" class="TBA">   <kbd>q</kbd>    <span>laso  </span></button>
+    <button id="tool_laso">              <kbd>q</kbd>    <img src="img/icons/fill-rule-even-odd.png"></button>
     <button id="tool_imgv" class="hide">HOLY SHIT!! SECRET BUTTON!?</button>
     <button id="butt_copy">   <kbd class="w">C-c</kbd>  <img src="img/icons/edit-copy.png"></button>
     <button id="butt_paste">  <kbd class="w"><abbr title="Paste FILES with shortcut!">C-v</abbr></kbd>
@@ -194,12 +201,16 @@
     <button id="butt_imgv_no"      class="tool_imgv"> <kbd class="w">Esc</kbd> <img src="img/icons/dialog-error.png"></button>
     <button id="butt_imgv_ok"      class="tool_imgv"> <kbd class="w">Tab</kbd> <img src="img/icons/emblem-default.png"></button>
 
-    <!-- RECT -->
-    <button id="butt_rect_cut"     class="tool_rect"> <kbd class="w">C-x</kbd> <img src="img/icons/edit-cut.png"></button>
-    <button id="butt_rect_copy"    class="tool_rect"> <kbd class="w">C-c</kbd> <img src="img/icons/edit-copy.png"></button>
-    <button id="butt_rect_ex"      class="tool_rect"> <kbd class="w">C-e</kbd> <img src="img/icons/edit-cut.png"><img src="img/icons/edit-paste.png"></button>
-    <button id="butt_rect_dp"      class="tool_rect"> <kbd class="w">C-d</kbd> <img src="img/icons/edit-copy.png"><img src="img/icons/edit-paste.png"></button>
-    <button id="butt_rect_no"      class="tool_rect"> <kbd class="w">Esc</kbd> <img src="img/icons/dialog-error.png"></button>
+    <!-- LASO -->
+    <button id="butt_laso_add"     class="tool_laso mode_add"> <img src="img/icons/list-add.png"><span>add</span></button>
+    <button id="butt_laso_sub"     class="tool_laso mode_sub"> <kbd class="w">Alt</kbd> <img src="img/icons/list-remove.png"><span>sub</span></button>
+
+    <!-- SELECTION ACTIONS -->
+    <button id="butt_rect_cut"     class="tool_rect tool_laso"> <kbd class="w">C-x</kbd> <img src="img/icons/edit-cut.png"></button>
+    <button id="butt_rect_copy"    class="tool_rect tool_laso"> <kbd class="w">C-c</kbd> <img src="img/icons/edit-copy.png"></button>
+    <button id="butt_rect_ex"      class="tool_rect tool_laso"> <kbd class="w">C-e</kbd> <img src="img/icons/edit-cut.png"><img src="img/icons/edit-paste.png"></button>
+    <button id="butt_rect_dp"      class="tool_rect tool_laso"> <kbd class="w">C-d</kbd> <img src="img/icons/edit-copy.png"><img src="img/icons/edit-paste.png"></button>
+    <button id="butt_rect_no"      class="tool_rect tool_laso"> <kbd class="w">Esc</kbd> <img src="img/icons/dialog-error.png"></button>
 
     <!-- ... -->
 </div>

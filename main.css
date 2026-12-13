@@ -170,6 +170,10 @@ kbd {
         top: 50%;
         transform: translateY(-50%) rotate(-3deg);
     }
+    &.laso {
+        top: 50%;
+        transform: translateY(-50%) rotate(2deg);
+    }
     &.draw_m {
         top: 50%;
         transform: translateY(-50%) rotate(2deg);
@@ -210,7 +214,7 @@ kbd {
         &.drawing    { cursor: none; }
         &.eyedropper { cursor: copy; }
     }
-    & #canvas-over, #canvas-info {
+    & #canvas-over, #canvas-info, #canvas-selx {
         pointer-events: none;
     }
     &.fx-copied {
