@@ -2769,6 +2769,8 @@ function laso_move_end(e) {
     laso_render();
 }
 function laso_apply_mods(e) {
+    if (tool_active === tool_laso && e.type === 'keydown' && e.code.startsWith('Alt'))
+        e.preventDefault();
     laso_update_mode_buttons(e.altKey);
     if (!laso) return;
     laso_update_cursor(e.ctrlKey);
