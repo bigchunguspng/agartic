@@ -93,6 +93,8 @@ const butt_rect_no  = document.getElementById('butt_rect_no');
 const butt_laso_add = document.getElementById('butt_laso_add');
 const butt_laso_sub = document.getElementById('butt_laso_sub');
 const butt_laso_mov = document.getElementById('butt_laso_mov');
+const butt_laso_und = document.getElementById('butt_laso_und');
+const butt_laso_red = document.getElementById('butt_laso_red');
 
 const brush_cursor  = document.getElementById('brush_cursor');
 const in_thickness  = document.getElementById('input_thickness');
@@ -835,11 +837,12 @@ function SETUP_HISTORY_CTL() {
     butt_redo.onclick = history_redo;
     butt_nuke.onclick = history_clear;
     document.addEventListener('keydown', function (e) {
-        if (anyInp() || rect?.selected || laso?.selected) return;
+        if (anyInp()) return;
         if      (key_is(e, 'y^c' )) bind(e, butt_redo, history_redo);
         else if (key_is(e, 'z^cs')) bind(e, butt_redo, history_redo);
         else if (key_is(e, 'z^c' )) bind(e, butt_undo, history_undo);
-        else if (key_is(e, 'd^c' )) bind(e, butt_nuke, history_clear);
+        if      (rect?.selected || laso?.selected) return;
+        if      (key_is(e, 'd^c' )) bind(e, butt_nuke, history_clear);
     });
 }
 //#endregion
@@ -1334,7 +1337,8 @@ function cd_copy_to_clipboard() {
 function SETUP_IMAGE_COPY() {
     butt_copy.onclick = cd_copy_to_clipboard;
     document.addEventListener('copy', () => {
-        if (!rect && !laso && !anySel()) fx_click(butt_copy) || cd_copy_to_clipboard();
+        if (!rect && !laso?.selected && !laso?.drawing && !anySel())
+            fx_click(butt_copy) || cd_copy_to_clipboard();
     });
 }
 //#endregion
@@ -2438,7 +2442,7 @@ function SETUP_RECT() {
     document.addEventListener('keydown', e => rect_apply_mods(e, true));
     document.addEventListener('keyup',   e => rect_apply_mods(e, false));
     document.addEventListener('keydown', e => {
-        if ((rect || laso) && !anySel()) {
+        if ((rect || laso?.selected || laso?.drawing) && !anySel()) {
             if      (key_is(e, 'Escape')) bind(e, butt_rect_no,       selection_cancel);
             else if (key_is(e, 'e^c'   )) bind(e, butt_rect_ex, () => selection_paste_in_place(true));
             else if (key_is(e, 'd^c'   )) bind(e, butt_rect_dp, () => selection_paste_in_place(false));
@@ -2456,20 +2460,20 @@ function SETUP_RECT() {
 //#region LASO SELECTION
 
 const cs_ctx = canvas_selx.getContext('2d');
-let laso, laso_mode = 'add';
+const laso_history = [];
+let   laso_history_index = 0;
+let   laso, laso_mode = 'add';
 
 function laso_canvas_resize() {
-    if (!laso?.mask) return;
-    if (laso.mask.width === cw_true_w && laso.mask.height === cw_true_h) return;
-    const mask = document.createElement('canvas');
-    mask.width = cw_true_w;
-    mask.height = cw_true_h;
-    mask.getContext('2d').drawImage(laso.mask, 0, 0);
-    laso.mask = mask;
-    laso.bounds = laso_mask_bounds(mask);
-    laso.selected = !!laso.bounds;
-    laso.curr = laso.bounds && new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
-    laso_render();
+    if (laso) laso_rebuild_mask();
+}
+function laso_create() {
+    return {
+        mask: laso_new_mask(),
+        selected: false,
+        bounds: null,
+        curr: null,
+    };
 }
 
 function laso_enable() {
@@ -2478,8 +2482,9 @@ function laso_enable() {
     imgv_wrapper.classList.add('hide');
     imgv_sel.classList.remove('selecting');
     imgv_sel.style.display = 'none';
+    laso = laso_create();
+    laso_rebuild_mask();
     laso_set_mode('add');
-    laso_cancel_selection();
 }
 function laso_disable() {
     vp.classList.remove('selecting');
@@ -2507,6 +2512,15 @@ function laso_update_cursor(ctrl_key = false) {
 }
 function laso_cancel_selection() {
     if (laso?.mod_drag_canvas && cw_draggable) cw_drag_disable();
+    if (laso) {
+        laso.drawing = null;
+        laso.is_dragging = false;
+        laso.is_resizing = false;
+        laso.grabbed_handle = null;
+        laso.transform_bounds = null;
+        if (laso.selected) laso_history_commit({ type: 'clear' });
+        else laso_rebuild_mask();
+    }
     laso = null;
     vp.classList.remove('sel-draggable');
     vp.classList.remove('sel-dragging');
@@ -2542,6 +2556,104 @@ function laso_mask_bounds(mask) {
         }
     }
     return max_x < min_x ? null : new Rekt(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1);
+}
+function laso_transform_rect(rect, transform) {
+    return {
+        x: transform.offset_x + rect.x * transform.scale_x,
+        y: transform.offset_y + rect.y * transform.scale_y,
+        w: rect.w * transform.scale_x,
+        h: rect.h * transform.scale_y,
+    };
+}
+function laso_apply_vector_action(shapes, action) {
+    if (action.type === 'path') {
+        shapes.push({
+            mode: action.mode,
+            points: action.points.map(point => new Vek2(point.x, point.y)),
+            clips: [],
+        });
+    }
+    else if (action.type === 'clear') {
+        shapes.length = 0;
+    }
+    else if (action.type === 'transform') {
+        for (const shape of shapes) {
+            shape.clips.push(action.source);
+            shape.points = shape.points.map(point => new Vek2(
+                action.offset_x + point.x * action.scale_x,
+                action.offset_y + point.y * action.scale_y
+            ));
+            shape.clips = shape.clips.map(clip => laso_transform_rect(clip, action));
+            shape.clips.push(action.crop);
+        }
+    }
+}
+function laso_rebuild_mask(preview_action, update_bounds = true) {
+    if (!laso) return;
+    const shapes = [];
+    for (let i = 0; i < laso_history_index; i++)
+        laso_apply_vector_action(shapes, laso_history[i]);
+    if (preview_action) laso_apply_vector_action(shapes, preview_action);
+
+    const mask = laso_new_mask();
+    const ctx = mask.getContext('2d');
+    for (const shape of shapes) {
+        if (shape.points.length < 3) continue;
+        ctx.save();
+        for (const clip of shape.clips) {
+            ctx.beginPath();
+            ctx.rect(clip.x, clip.y, clip.w, clip.h);
+            ctx.clip();
+        }
+        ctx.globalCompositeOperation = shape.mode === 'sub' ? 'destination-out' : 'source-over';
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.moveTo(shape.points[0].x, shape.points[0].y);
+        for (let i = 1; i < shape.points.length; i++)
+            ctx.lineTo(shape.points[i].x, shape.points[i].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+    laso.mask = mask;
+    if (update_bounds) {
+        laso.bounds = laso_mask_bounds(mask);
+        laso.selected = !!laso.bounds || !!(laso.is_dragging || laso.is_resizing);
+        if (laso.bounds && !laso.is_dragging && !laso.is_resizing)
+            laso.curr = new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
+        else if (!laso.is_dragging && !laso.is_resizing)
+            laso.curr = null;
+    }
+    laso_render();
+}
+function laso_history_commit(action) {
+    if (!laso) laso = laso_create();
+    laso_history.length = laso_history_index;
+    laso_history.push(action);
+    laso_history_index++;
+    laso_rebuild_mask();
+}
+function laso_history_update_ui() {
+    tips_laso_h1.classList.toggle('on', !!laso?.drawing);
+    tips_laso_h2.classList.toggle('on', !!laso?.selected && !laso?.drawing);
+    tips_laso_h3.classList.remove('on');
+    rect_selected_buttons_toggle_off(!laso?.selected);
+    laso_update_cursor();
+}
+function laso_history_undo() {
+    if (laso?.is_dragging || laso?.is_resizing || !laso_history_index) return;
+    if (!laso) laso = laso_create();
+    laso_history_index--;
+    laso_rebuild_mask();
+    laso_history_update_ui();
+}
+function laso_history_redo() {
+    if (laso?.is_dragging || laso?.is_resizing
+        || laso_history_index >= laso_history.length) return;
+    if (!laso) laso = laso_create();
+    laso_history_index++;
+    laso_rebuild_mask();
+    laso_history_update_ui();
 }
 function laso_render() {
     cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
@@ -2598,7 +2710,6 @@ function laso_move_start(e) {
     const handle = e.target.closest('.handle');
     const touch_move = e.pointerType === 'touch' && e.target === imgv_sel;
     if (!handle && laso_mode !== 'move' && !e.ctrlKey && !touch_move) return;
-    laso.transform_snapshot = laso_clone_mask(laso.mask);
     laso.transform_bounds = new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
     laso.curr = new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
     laso.grabbed_handle = handle;
@@ -2633,16 +2744,29 @@ function laso_interact_drag(cc) {
 function laso_interact_resize(cc, x, y, w, h) {
     return selection_interact_resize(laso, cc, x, y, w, h);
 }
-function laso_apply_transform() {
-    const { x, y, w, h } = laso.curr;
+function laso_create_transform_action() {
     const source = laso.transform_bounds;
-    const mask = laso_new_mask();
-    mask.getContext('2d').drawImage(
-        laso.transform_snapshot,
-        source.x, source.y, source.w, source.h,
-        x, y, w, h
-    );
-    laso.mask = mask;
+    const target = laso.curr;
+    const scale_x = target.w / source.w;
+    const scale_y = target.h / source.h;
+    const offset_x = target.x - source.x * scale_x;
+    const offset_y = target.y - source.y * scale_y;
+    if (scale_x === 1 && scale_y === 1 && offset_x === 0 && offset_y === 0)
+        return null;
+    return {
+        type: 'transform',
+        source: { x: source.x, y: source.y, w: source.w, h: source.h },
+        scale_x,
+        scale_y,
+        offset_x,
+        offset_y,
+        crop: { x: 0, y: 0, w: cw_true_w, h: cw_true_h },
+    };
+}
+function laso_apply_transform() {
+    const action = laso_create_transform_action();
+    if (action) laso_rebuild_mask(action, false);
+    else laso_rebuild_mask(undefined, false);
 }
 function laso_move_edit(e) {
     if (!laso || !(laso.is_dragging || laso.is_resizing)) return;
@@ -2657,7 +2781,6 @@ function laso_move_edit(e) {
         laso.curr = laso_interact_resize(cc, x, y, w, h);
     }
     laso_apply_transform();
-    laso_render();
 }
 function laso_pointer_start(e) {
     if (tool_active !== tool_laso || e.button !== 0 || touch_gesture_active) return;
@@ -2674,7 +2797,7 @@ function laso_pointer_start(e) {
     const operation = laso_mode === 'add' && e.altKey ? 'sub' : laso_mode;
     laso_update_mode_buttons(e.altKey);
     if (operation === 'sub' && !laso?.selected) return;
-    if (!laso) laso = { mask: laso_new_mask(), selected: false, bounds: null };
+    if (!laso) laso = laso_create();
     laso.drawing = { points: [point], operation };
     tips_laso_h1.classList.add('on');
     tips_laso_h2.classList.remove('on');
@@ -2714,26 +2837,17 @@ function laso_pointer_end(e) {
         const { points, operation } = laso.drawing;
         laso.drawing = null;
         if (points.length >= 3) {
-            const ctx = laso.mask.getContext('2d');
-            ctx.globalCompositeOperation = operation === 'sub' ? 'destination-out' : 'source-over';
-            ctx.fillStyle = 'white';
-            ctx.beginPath();
-            ctx.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length; i++)
-                ctx.lineTo(points[i].x, points[i].y);
-            ctx.closePath();
-            ctx.fill();
-            ctx.globalCompositeOperation = 'source-over';
+            laso_history_commit({
+                type: 'path',
+                mode: operation,
+                points: points.map(point => ({ x: point.x, y: point.y })),
+            });
         }
-        laso.bounds = laso_mask_bounds(laso.mask);
-        laso.selected = !!laso.bounds;
-        laso.curr = laso.bounds && new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
         laso_update_cursor(e?.ctrlKey);
         rect_selected_buttons_toggle_off(!laso.selected);
         tips_laso_h1.classList.remove('on');
         tips_laso_h2.classList.toggle('on', laso.selected);
         tips_laso_h3.classList.remove('on');
-        if (!laso.selected) laso = null;
     }
     laso_update_mode_buttons(e?.altKey);
     laso_render();
@@ -2747,24 +2861,23 @@ function laso_move_end(e) {
         laso.curr.w = math_clamp(0, cw_true_w - laso.curr.x, w - laso.curr.x + x);
         laso.curr.h = math_clamp(0, cw_true_h - laso.curr.y, h - laso.curr.y + y);
     }
-    if (!dragging_canvas) laso_apply_transform();
+    const action = laso_create_transform_action();
+    if (action) laso_history_commit(action);
+    else laso_rebuild_mask();
     if (dragging_canvas) cw_drag_disable();
     laso.bounds = laso_mask_bounds(laso.mask);
-    if (!laso.bounds) {
-        laso_cancel_selection();
-        return;
-    }
-    laso.curr = new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
-    laso.transform_snapshot = null;
     laso.transform_bounds = null;
     laso.is_dragging = false;
     laso.is_resizing = false;
+    laso.selected = !!laso.bounds;
+    laso.curr = laso.bounds && new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
     laso.grabbed_handle = null;
     vp.classList.remove('sel-dragging');
     laso_update_cursor(e?.ctrlKey);
     vp.dataset.cursor = '';
     tips_laso_h3.classList.remove('on');
-    tips_laso_h2.classList.add('on');
+    tips_laso_h2.classList.toggle('on', laso.selected);
+    rect_selected_buttons_toggle_off(!laso.selected);
     laso_update_mode_buttons(e?.altKey);
     laso_render();
 }
@@ -2861,9 +2974,14 @@ function SETUP_LASO() {
     butt_laso_add.onclick = e => laso_set_mode('add',  e.altKey, e.ctrlKey);
     butt_laso_sub.onclick = e => laso_set_mode('sub',  e.altKey, e.ctrlKey);
     butt_laso_mov.onclick = e => laso_set_mode('move', e.altKey, e.ctrlKey);
+    butt_laso_und.onclick = laso_history_undo;
+    butt_laso_red.onclick = laso_history_redo;
     document.addEventListener('keydown', e => {
         if (tool_active !== tool_laso || anyInp()) return;
-        if      (key_is(e, '1')) bind(e, butt_laso_add, () => laso_set_mode('add',  e.altKey, e.ctrlKey));
+        if      (key_is(e, 'z^as')) bind(e, butt_laso_red, laso_history_redo);
+        else if (key_is(e, 'y^a' )) bind(e, butt_laso_red, laso_history_redo);
+        else if (key_is(e, 'z^a' )) bind(e, butt_laso_und, laso_history_undo);
+        else if (key_is(e, '1')) bind(e, butt_laso_add, () => laso_set_mode('add',  e.altKey, e.ctrlKey));
         else if (key_is(e, '2')) bind(e, butt_laso_sub, () => laso_set_mode('sub',  e.altKey, e.ctrlKey));
         else if (key_is(e, '3')) bind(e, butt_laso_mov, () => laso_set_mode('move', e.altKey, e.ctrlKey));
     });
