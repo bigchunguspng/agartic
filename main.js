@@ -93,6 +93,7 @@ const butt_rect_dp  = document.getElementById('butt_rect_dp');
 const butt_rect_no  = document.getElementById('butt_rect_no');
 const butt_laso_add = document.getElementById('butt_laso_add');
 const butt_laso_sub = document.getElementById('butt_laso_sub');
+const butt_laso_set = document.getElementById('butt_laso_set');
 const butt_laso_mov = document.getElementById('butt_laso_mov');
 const butt_laso_und = document.getElementById('butt_laso_und');
 const butt_laso_red = document.getElementById('butt_laso_red');
@@ -2525,6 +2526,7 @@ function laso_update_mode_buttons(alt_key = false) {
     const active_mode = laso_mode === 'add' && alt_key ? 'sub' : laso_mode;
     butt_laso_add.classList.toggle('active', active_mode === 'add');
     butt_laso_sub.classList.toggle('active', active_mode === 'sub');
+    butt_laso_set.classList.toggle('active', active_mode === 'set');
     butt_laso_mov.classList.toggle('active', active_mode === 'move');
 }
 function laso_update_cursor(ctrl_key = false) {
@@ -2588,6 +2590,7 @@ function laso_transform_rect(rect, transform) {
 }
 function laso_apply_vector_action(shapes, action) {
     if (action.type === 'path') {
+        if (action.mode === 'set') shapes.length = 0;
         shapes.push({
             mode: action.mode,
             points: action.points.map(point => new Vek2(point.x, point.y)),
@@ -2684,7 +2687,7 @@ function laso_history_redo() {
 }
 function laso_render() {
     cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
-    if (laso?.selected) {
+    if (laso?.selected && laso.drawing?.operation !== 'set') {
         cs_ctx.fillStyle = 'rgba(0, 128, 255, 0.22)';
         cs_ctx.fillRect(0, 0, canvas_selx.width, canvas_selx.height);
         cs_ctx.globalCompositeOperation = 'destination-in';
@@ -3001,6 +3004,7 @@ function SETUP_LASO() {
     laso_history_update_buttons();
     butt_laso_add.onclick = e => laso_set_mode('add',  e.altKey, e.ctrlKey);
     butt_laso_sub.onclick = e => laso_set_mode('sub',  e.altKey, e.ctrlKey);
+    butt_laso_set.onclick = e => laso_set_mode('set',  e.altKey, e.ctrlKey);
     butt_laso_mov.onclick = e => laso_set_mode('move', e.altKey, e.ctrlKey);
     butt_laso_und.onclick = laso_history_undo;
     butt_laso_red.onclick = laso_history_redo;
@@ -3011,7 +3015,8 @@ function SETUP_LASO() {
         else if (key_is(e, 'z^a' )) bind(e, butt_laso_und, laso_history_undo);
         else if (key_is(e, '1')) bind(e, butt_laso_add, () => laso_set_mode('add',  e.altKey, e.ctrlKey));
         else if (key_is(e, '2')) bind(e, butt_laso_sub, () => laso_set_mode('sub',  e.altKey, e.ctrlKey));
-        else if (key_is(e, '3')) bind(e, butt_laso_mov, () => laso_set_mode('move', e.altKey, e.ctrlKey));
+        else if (key_is(e, '3')) bind(e, butt_laso_set, () => laso_set_mode('set',  e.altKey, e.ctrlKey));
+        else if (key_is(e, '4')) bind(e, butt_laso_mov, () => laso_set_mode('move', e.altKey, e.ctrlKey));
     });
     document.addEventListener('pointerdown',   laso_pointer_start);
     document.addEventListener('pointermove',   laso_pointer_move);
