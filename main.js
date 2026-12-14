@@ -92,6 +92,7 @@ const butt_rect_ex  = document.getElementById('butt_rect_ex');
 const butt_rect_dp  = document.getElementById('butt_rect_dp');
 const butt_rect_no  = document.getElementById('butt_rect_no');
 const butt_sel_inv  = document.getElementById('butt_sel_inv');
+const butt_sel_del  = document.getElementById('butt_sel_del');
 const butt_laso_add = document.getElementById('butt_laso_add');
 const butt_laso_sub = document.getElementById('butt_laso_sub');
 const butt_laso_set = document.getElementById('butt_laso_set');
@@ -231,6 +232,7 @@ function SETUP_PANEL() {
         butt_bs_more  .title = 'Make it bigger';
         butt_inv_col  .title = 'Invert color';
         butt_sel_inv  .title = 'Invert color';
+        butt_sel_del  .title = 'Delete';
         butt_dw_mode  .title = 'Toggle brush/pencil';
         butt_smooth   .title = 'Toggle smoothing';
         in_thickness  .title = 'Thickness';
@@ -2231,6 +2233,7 @@ function rect_selected_buttons_toggle_off(b) {
     butt_rect_ex.classList.toggle('off', b);
     butt_rect_dp.classList.toggle('off', b);
     butt_sel_inv.classList.toggle('off', b);
+    butt_sel_del.classList.toggle('off', b);
     butt_rect_no.classList.toggle('off', b);
 }
 function rect_RENDER_selection() {
@@ -2452,6 +2455,17 @@ function selection_cut() {
     if      (rect?.selected) rect_selection_cut();
     else if (laso?.selected) laso_selection_cut();
 }
+function selection_delete() {
+    if (rect?.selected) {
+        cd_fill_rect(rect.curr, 'white');
+        rect_cancel_selection();
+    }
+    else if (laso?.selected) {
+        laso_clear_pixels(laso.mask);
+        selection_write_canvas_history();
+        laso_cancel_selection();
+    }
+}
 function selection_paste_in_place(extract) {
     if      (rect?.selected) rect_selection_paste_in_place(extract);
     else if (laso?.selected) laso_selection_paste_in_place(extract);
@@ -2495,6 +2509,7 @@ function SETUP_RECT() {
     butt_rect_ex.onclick = () => selection_paste_in_place(true);
     butt_rect_dp.onclick = () => selection_paste_in_place(false);
     butt_sel_inv.onclick =       selection_invert_color;
+    butt_sel_del.onclick =       selection_delete;
     document.addEventListener('pointerdown',  rect_selection_interaction_start);
     document.addEventListener('pointermove',  rect_selection_interact);
     document.addEventListener('pointerup',    rect_selection_interaction_end);
@@ -2506,6 +2521,7 @@ function SETUP_RECT() {
             else if (key_is(e, 'e^c'   )) bind(e, butt_rect_ex, () => selection_paste_in_place(true));
             else if (key_is(e, 'd^c'   )) bind(e, butt_rect_dp, () => selection_paste_in_place(false));
             else if (key_is(e, 'v'     )) bind(e, butt_sel_inv,       selection_invert_color);
+            else if (key_is(e, 'd^s'   )) bind(e, butt_sel_del,       selection_delete);
         }
     });
     document.addEventListener('copy', e => {
