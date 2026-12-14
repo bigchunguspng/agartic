@@ -2493,6 +2493,8 @@ function laso_canvas_resize() {
 function laso_create() {
     return {
         mask: laso_new_mask(),
+        outline: null,
+        outline_work: null,
         selected: false,
         bounds: null,
         curr: null,
@@ -2577,6 +2579,48 @@ function laso_clone_mask(source) {
     copy.getContext('2d').drawImage(source, 0, 0);
     return copy;
 }
+let laso_border_pattern;
+function laso_get_border_pattern() {
+    if (!laso_border_pattern) {
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = 8;
+        const tile_ctx = tile.getContext('2d');
+        for (let y = 0; y < 8; y++) {
+            for (let x = 0; x < 8; x++) {
+                tile_ctx.fillStyle = (x + y) % 8 < 4 ? 'white' : 'black';
+                tile_ctx.fillRect(x, y, 1, 1);
+            }
+        }
+        laso_border_pattern = cs_ctx.createPattern(tile, 'repeat');
+    }
+    return laso_border_pattern;
+}
+function laso_create_outline(mask) {
+    if (!laso.outline || laso.outline.width !== mask.width || laso.outline.height !== mask.height)
+        laso.outline = laso_new_mask();
+    if (!laso.outline_work || laso.outline_work.width !== mask.width || laso.outline_work.height !== mask.height)
+        laso.outline_work = laso_new_mask();
+    const eroded = laso.outline_work;
+    const eroded_ctx = eroded.getContext('2d');
+    eroded_ctx.globalCompositeOperation = 'source-over';
+    eroded_ctx.clearRect(0, 0, eroded.width, eroded.height);
+    eroded_ctx.drawImage(mask, 0, 0);
+    eroded_ctx.globalCompositeOperation = 'destination-in';
+    for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]])
+        eroded_ctx.drawImage(mask, x, y);
+
+    const outline = laso.outline;
+    const outline_ctx = outline.getContext('2d');
+    outline_ctx.globalCompositeOperation = 'source-over';
+    outline_ctx.clearRect(0, 0, outline.width, outline.height);
+    outline_ctx.drawImage(mask, 0, 0);
+    outline_ctx.globalCompositeOperation = 'destination-out';
+    outline_ctx.drawImage(eroded, 0, 0);
+    outline_ctx.globalCompositeOperation = 'source-in';
+    outline_ctx.fillStyle = laso_get_border_pattern();
+    outline_ctx.fillRect(0, 0, outline.width, outline.height);
+    outline_ctx.globalCompositeOperation = 'source-over';
+}
 function laso_mask_bounds(mask) {
     const { width, height } = mask;
     const data = mask.getContext('2d').getImageData(0, 0, width, height).data;
@@ -2660,6 +2704,7 @@ function laso_rebuild_mask(preview_action, update_bounds = true) {
         else if (!laso.is_dragging && !laso.is_resizing)
             laso.curr = null;
     }
+    if (laso.selected) laso_create_outline(mask);
     laso_render();
 }
 function laso_history_commit(action) {
@@ -2700,11 +2745,7 @@ function laso_history_redo() {
 function laso_render() {
     cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
     if (laso?.selected && laso.drawing?.operation !== 'set') {
-        cs_ctx.fillStyle = 'rgba(0, 128, 255, 0.22)';
-        cs_ctx.fillRect(0, 0, canvas_selx.width, canvas_selx.height);
-        cs_ctx.globalCompositeOperation = 'destination-in';
-        cs_ctx.drawImage(laso.mask, 0, 0);
-        cs_ctx.globalCompositeOperation = 'source-over';
+        cs_ctx.drawImage(laso.outline, 0, 0);
     }
     if (laso?.drawing) {
         const { points, operation } = laso.drawing;
@@ -2718,10 +2759,15 @@ function laso_render() {
                 ? 'rgba(255, 48, 80, 0.22)'
                 : 'rgba(0, 128, 255, 0.22)';
             cs_ctx.fill();
-            cs_ctx.strokeStyle = 'white';
             cs_ctx.lineWidth = 1 / cw_scale;
-            cs_ctx.setLineDash([4 / cw_scale, 2 / cw_scale]);
+            cs_ctx.setLineDash([4 / cw_scale, 4 / cw_scale]);
+            cs_ctx.lineDashOffset = 0;
+            cs_ctx.strokeStyle = 'white';
             cs_ctx.stroke();
+            cs_ctx.lineDashOffset = 4 / cw_scale;
+            cs_ctx.strokeStyle = 'black';
+            cs_ctx.stroke();
+            cs_ctx.lineDashOffset = 0;
             cs_ctx.setLineDash([]);
         }
     }
