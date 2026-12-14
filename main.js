@@ -2523,8 +2523,13 @@ function laso_set_mode(mode, alt_key = false, ctrl_key = false) {
     laso_render();
     laso_update_cursor(ctrl_key);
 }
+function laso_effective_operation(alt_key = false) {
+    if (alt_key && laso_mode === 'add') return 'sub';
+    if (alt_key && laso_mode === 'sub') return 'add';
+    return laso_mode;
+}
 function laso_update_mode_buttons(alt_key = false) {
-    const active_mode = laso_mode === 'add' && alt_key ? 'sub' : laso_mode;
+    const active_mode = laso_effective_operation(alt_key);
     butt_laso_add.classList.toggle('active', active_mode === 'add');
     butt_laso_sub.classList.toggle('active', active_mode === 'sub');
     butt_laso_set.classList.toggle('active', active_mode === 'set');
@@ -2831,7 +2836,7 @@ function laso_pointer_start(e) {
         return;
     }
     const point = laso_point(e);
-    const operation = laso_mode === 'add' && e.altKey ? 'sub' : laso_mode;
+    const operation = laso_effective_operation(e.altKey);
     laso_update_mode_buttons(e.altKey);
     if (operation === 'sub' && !laso?.selected) return;
     if (!laso) laso = laso_create();
@@ -2857,7 +2862,7 @@ function laso_pointer_move(e) {
 }
 function laso_update_drawing_operation(alt_key) {
     if (!laso?.drawing) return;
-    const operation = laso_mode === 'add' && alt_key ? 'sub' : laso_mode;
+    const operation = laso_effective_operation(alt_key);
     if (operation === 'move') return;
     if (laso.drawing.operation === operation) return;
     laso.drawing.operation = operation;
