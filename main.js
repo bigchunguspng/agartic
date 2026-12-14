@@ -2476,7 +2476,11 @@ function selection_paste_in_place(extract) {
     else if (laso?.selected) laso_selection_paste_in_place(extract);
 }
 function selection_invert_color() {
-    const selection = rect?.selected ? rect.curr : laso?.selected ? laso.bounds : null;
+    const selection = rect?.selected
+        ? rect.curr
+        : laso?.selected
+            ? (laso.is_dragging || laso.is_resizing ? laso.curr : laso.bounds)
+            : null;
     if  (!selection) return;
 
     const left = Math.max(0, Math.floor(selection.x));
