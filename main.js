@@ -1261,12 +1261,16 @@ function SETUP_DRAWING() {
     document.addEventListener('pointerup',      drawing_stop);
     document.addEventListener('pointercancel',  drawing_stop);
     document.addEventListener('keydown', e => {
-        if (!drawing_enabled || anyInp()) return;
+        if (anyInp()) return;
+        if (key_is(e, 's^a') && (drawing_enabled || tool_active === tool_laso)) {
+            bind(e, butt_smooth, drawing_toggle_smoothing);
+            return;
+        }
+        if (!drawing_enabled) return;
         if      (key_is(e, 'w^S')) bind(e, butt_bs_more, () => thickness_more(e));
         else if (key_is(e, 's^S')) bind(e, butt_bs_less, () => thickness_less(e));
         else if (key_is(e, 'z^s')) fx_click(inputs_brush, 0) || in_thickness.focus() || e.preventDefault();
         else if (key_is(e, 'z'  )) bind(e, butt_dw_mode, drawing_roll_drawing_mode);
-        else if (key_is(e, 's^A')) bind(e, butt_smooth,  drawing_toggle_smoothing);
     });
     in_thickness.addEventListener('focus', () => {
         thickness_temp = thickness;
@@ -2697,12 +2701,31 @@ function laso_transform_rect(rect, transform) {
         h: rect.h * transform.scale_y,
     };
 }
+function laso_trace_closed_path(ctx, points, smooth) {
+    if (smooth && points.length >= 3) {
+        const start = vek2_mid_point(points.at(-1), points[0]);
+        ctx.moveTo(start.x, start.y);
+        for (let i = 0; i < points.length; i++) {
+            const point = points[i];
+            const next = points[(i + 1) % points.length];
+            const midpoint = vek2_mid_point(point, next);
+            ctx.quadraticCurveTo(point.x, point.y, midpoint.x, midpoint.y);
+        }
+    }
+    else {
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++)
+            ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.closePath();
+}
 function laso_apply_vector_action(shapes, action) {
     if (action.type === 'path') {
         if (action.mode === 'set') shapes.length = 0;
         shapes.push({
             mode: action.mode,
             points: action.points.map(point => new Vek2(point.x, point.y)),
+            smooth: action.smooth ?? true,
             clips: [],
         });
     }
@@ -2741,10 +2764,7 @@ function laso_rebuild_mask(preview_action, update_bounds = true) {
         ctx.globalCompositeOperation = shape.mode === 'sub' ? 'destination-out' : 'source-over';
         ctx.fillStyle = 'white';
         ctx.beginPath();
-        ctx.moveTo(shape.points[0].x, shape.points[0].y);
-        for (let i = 1; i < shape.points.length; i++)
-            ctx.lineTo(shape.points[i].x, shape.points[i].y);
-        ctx.closePath();
+        laso_trace_closed_path(ctx, shape.points, shape.smooth);
         ctx.fill();
         ctx.restore();
     }
@@ -2801,13 +2821,10 @@ function laso_render() {
         cs_ctx.drawImage(laso.outline, 0, 0);
     }
     if (laso?.drawing) {
-        const { points, operation } = laso.drawing;
+        const { points, operation, smooth } = laso.drawing;
         if (points.length > 1) {
             cs_ctx.beginPath();
-            cs_ctx.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length; i++)
-                cs_ctx.lineTo(points[i].x, points[i].y);
-            cs_ctx.closePath();
+            laso_trace_closed_path(cs_ctx, points, smooth);
             cs_ctx.fillStyle = operation === 'sub'
                 ? 'rgba(255, 48, 80, 0.22)'
                 : 'rgba(0, 128, 255, 0.22)';
@@ -2939,7 +2956,7 @@ function laso_pointer_start(e) {
     laso_update_mode_buttons(e.altKey);
     if (operation === 'sub' && !laso?.selected) return;
     if (!laso) laso = laso_create();
-    laso.drawing = { points: [point], operation };
+    laso.drawing = { points: [point], operation, smooth: drawing_smooth };
     tips_laso_h1.classList.add('on');
     tips_laso_h2.classList.remove('on');
     butt_rect_no.classList.remove('off');
@@ -2975,12 +2992,13 @@ function laso_pointer_end(e) {
     }
     if (laso.drawing) {
         laso_update_drawing_operation(e?.altKey);
-        const { points, operation } = laso.drawing;
+        const { points, operation, smooth } = laso.drawing;
         laso.drawing = null;
         if (points.length >= 3) {
             laso_history_commit({
                 type: 'path',
                 mode: operation,
+                smooth,
                 points: points.map(point => ({ x: point.x, y: point.y })),
             });
         }
