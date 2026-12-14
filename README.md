@@ -21,7 +21,7 @@ Currently in alpha stage. Usable on mobile as well.
 - **Image import** via pasting, dragging from file manager, or using import button. Inserted image can be moved, scaled, rotated, cropped, and flipped before applying it.
 - **Drawing**. Brush color, size, type (pen/pencil), and smoothing (on/off) can be changed.
 - **Picking color**. Color can be picked from canvas, selected via default color input, or specified with text.
-- **Rectangular selection**. Selected region can be cut or copied.
+- **Rectangular and laso selection**. Selected region can be cut, copied, extracted, duplicated, inverted, deleted.
 - **Undo & redo**. History is persistent and unlimited. Progress is synchronized between browser tabs.
 - Dragging, zooming and flipping canvas.
 - Copy canvas content.
@@ -30,7 +30,6 @@ Currently in alpha stage. Usable on mobile as well.
 
 ## Roadmap
 
-- Laso selection.
 - Text tool.
 - Color palette(s).
 - Persistent UI state.
