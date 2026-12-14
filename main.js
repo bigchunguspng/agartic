@@ -2438,6 +2438,7 @@ function selection_is_selected() {
 }
 function selection_cancel() {
     if      (rect) rect_cancel_selection();
+    else if (laso?.drawing) laso_cancel_drawing();
     else if (laso) laso_cancel_selection();
 }
 function selection_copy() {
@@ -2532,6 +2533,12 @@ function laso_update_mode_buttons(alt_key = false) {
 function laso_update_cursor(ctrl_key = false) {
     vp.classList.toggle('sel-draggable',
         !!laso?.selected && !laso.drawing && (laso_mode === 'move' || ctrl_key));
+}
+function laso_cancel_drawing() {
+    if (!laso?.drawing) return;
+    laso.drawing = null;
+    laso_history_update_ui();
+    laso_render();
 }
 function laso_cancel_selection() {
     if (laso?.mod_drag_canvas && cw_draggable) cw_drag_disable();
