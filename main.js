@@ -334,7 +334,8 @@ function cw_init_size() {
     cw_resize_true_scale();
 }
 function cw_change_true_size() {
-    const input = prompt('Change canvas size:', '1280 720');
+    const input = prompt('Change canvas size:', `${cw_true_w} ${cw_true_h}`);
+    if  (!input) return;
     const dims = input.split(' ').filter(Boolean); // ignore empty
     const nw = parseInt(dims[0]);
     const nh = parseInt(dims[1] ?? dims[0]);
