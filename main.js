@@ -1527,6 +1527,7 @@ function placing_image_start(img) {
 }
 function placing_image_exit() {
     imgv = null;
+    imgv_sel.style.transform = '';
     fx_click(tool_last);
     tool_activate(tool_last);
     tips_imgv   .classList.add('hide');
