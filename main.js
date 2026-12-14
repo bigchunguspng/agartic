@@ -708,16 +708,17 @@ function history_draw(increment, size_override) {
         return history_apply_item(history[history_len - 1]);
     }
     else { // undo / load
+        const preserve_size = !!size_override;
         const i_last_base = history_get_last_snapshot_index();
         const size = size_override ?? history_canvas_size_at(history_len);
         history_apply_canvas_size(size.w, size.h);
         if (i_last_base === undefined) {
             cd_clear();
-            return history_replay_range(0, history_len);
+            return history_replay_range(0, history_len, preserve_size);
         }
         else {
-            return history_apply_item(history[i_last_base])
-                .then(() => history_replay_range(i_last_base + 1, history_len));
+            return history_apply_item(history[i_last_base], preserve_size)
+                .then(() => history_replay_range(i_last_base + 1, history_len, preserve_size));
         }
     }
 }
@@ -747,16 +748,16 @@ function history_get_last_snapshot_index() {
         if (history_is_snapshot(history[i]))
             return i;
 }
-function history_apply_item(item) {
-    if (item.type === HIS_CANVAS_SIZE)
+function history_apply_item(item, preserve_size = false) {
+    if (item.type === HIS_CANVAS_SIZE && !preserve_size)
         history_apply_canvas_size(item.w, item.h);
     if (history_is_snapshot(item))
         return cd_apply_history_img(item.data);
     cd_apply_history_non_image(item);
 }
-async function history_replay_range(offset, end) {
+async function history_replay_range(offset, end, preserve_size = false) {
     for (let i = offset; i < end; i++)
-        await history_apply_item(history[i]);
+        await history_apply_item(history[i], preserve_size);
 }
 function history_write_canvas_size(old_w, old_h, w, h) {
     if (old_w === w && old_h === h) return;
