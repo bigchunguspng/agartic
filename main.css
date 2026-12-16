@@ -214,7 +214,7 @@ kbd {
         &.drawing    { cursor: none; }
         &.eyedropper { cursor: copy; }
     }
-    & #canvas-over, #canvas-info, #canvas-selx {
+    & #canvas-over, #canvas-info, #canvas-laso {
         pointer-events: none;
     }
     &.fx-copied {

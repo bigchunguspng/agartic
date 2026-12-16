@@ -20,7 +20,7 @@ const cwf           = document.getElementById('canvas-wrapper-flip');
 const canvas_draw   = document.getElementById('canvas-draw');
 const canvas_over   = document.getElementById('canvas-over');
 const canvas_info   = document.getElementById('canvas-info');
-const canvas_selx   = document.getElementById('canvas-selx');
+const canvas_laso   = document.getElementById('canvas-laso');
 const imgv_wrapper  = document.getElementById('imgv-wrapper');
 const imgv_sel      = document.getElementById('imgv_sel');
 const hand_tl       = document.getElementById('handle_tl');
@@ -371,8 +371,8 @@ function cw_set_size(w, h) {
     canvas_over.height = cw_true_h;
     canvas_info.width  = cw_true_w;
     canvas_info.height = cw_true_h;
-    canvas_selx.width  = cw_true_w;
-    canvas_selx.height = cw_true_h;
+    canvas_laso.width  = cw_true_w;
+    canvas_laso.height = cw_true_h;
     laso_canvas_resize();
 }
 function cw_flip(v) {
@@ -2549,7 +2549,7 @@ function SETUP_RECT() {
 
 //#region LASO SELECTION
 
-const cs_ctx = canvas_selx.getContext('2d');
+const cl_ctx = canvas_laso.getContext('2d');
 const laso_history = [];
 let   laso_history_index = 0;
 let   laso, laso_mode = 'add';
@@ -2687,7 +2687,7 @@ function laso_get_border_pattern(unit) {
                 );
             }
         }
-        laso_border_pattern = cs_ctx.createPattern(tile, 'repeat');
+        laso_border_pattern = cl_ctx.createPattern(tile, 'repeat');
         laso_border_pattern_unit = pattern_unit;
     }
     return laso_border_pattern;
@@ -2946,24 +2946,24 @@ function laso_render_drawing_outline(points, smooth, operation) {
         laso.outline_work, laso.drawing_work, width, height,
         left, top, clear_width, clear_height
     );
-    cs_ctx.drawImage(laso.outline_work, 0, 0, width, height, left, top, width, height);
+    cl_ctx.drawImage(laso.outline_work, 0, 0, width, height, left, top, width, height);
     laso.drawing_preview_width = width;
     laso.drawing_preview_height = height;
 }
 function laso_render_selection_border(points, smooth, color, offset, width, dash) {
     if (drawing_mode !== HIS_PENCIL) {
-        cs_ctx.lineWidth = width;
-        cs_ctx.setLineDash([dash, dash]);
-        cs_ctx.lineDashOffset = offset;
-        cs_ctx.strokeStyle = color;
-        cs_ctx.beginPath();
-        laso_trace_closed_path(cs_ctx, points, smooth);
-        cs_ctx.stroke();
+        cl_ctx.lineWidth = width;
+        cl_ctx.setLineDash([dash, dash]);
+        cl_ctx.lineDashOffset = offset;
+        cl_ctx.strokeStyle = color;
+        cl_ctx.beginPath();
+        laso_trace_closed_path(cl_ctx, points, smooth);
+        cl_ctx.stroke();
         return;
     }
 
     let canvas = laso.outline_work;
-    if (!canvas || canvas.width !== canvas_selx.width || canvas.height !== canvas_selx.height)
+    if (!canvas || canvas.width !== canvas_laso.width || canvas.height !== canvas_laso.height)
         canvas = laso.outline_work = laso_new_mask();
     const ctx = canvas.getContext('2d');
     let min_x = Infinity, min_y = Infinity, max_x = -Infinity, max_y = -Infinity;
@@ -2994,46 +2994,46 @@ function laso_render_selection_border(points, smooth, color, offset, width, dash
     for (let i = 3; i < image_data.data.length; i += 4)
         image_data.data[i] = image_data.data[i] >= 128 ? 255 : 0;
     ctx.putImageData(image_data, x, y);
-    cs_ctx.drawImage(canvas, x, y, w, h, x, y, w, h);
+    cl_ctx.drawImage(canvas, x, y, w, h, x, y, w, h);
 }
 function laso_render() {
     const image_rendering = drawing_mode === HIS_PENCIL ? 'pixelated' : '';
-    if (canvas_selx.style.imageRendering !== image_rendering)
-        canvas_selx.style.imageRendering = image_rendering;
+    if (canvas_laso.style.imageRendering !== image_rendering)
+        canvas_laso.style.imageRendering = image_rendering;
     const transforming = laso?.selected && laso.transform_bounds
         && (laso.is_dragging || laso.is_resizing);
     if (transforming && laso.drawing?.operation !== 'set') {
         const previous = laso.preview_bounds ?? laso.transform_bounds;
-        cs_ctx.clearRect(previous.x - 1, previous.y - 1, previous.w + 2, previous.h + 2);
+        cl_ctx.clearRect(previous.x - 1, previous.y - 1, previous.w + 2, previous.h + 2);
         const source = laso.transform_bounds;
         const target = laso.curr;
-        const previous_smoothing = cs_ctx.imageSmoothingEnabled;
-        cs_ctx.imageSmoothingEnabled = drawing_mode !== HIS_PENCIL;
-        cs_ctx.drawImage(
+        const previous_smoothing = cl_ctx.imageSmoothingEnabled;
+        cl_ctx.imageSmoothingEnabled = drawing_mode !== HIS_PENCIL;
+        cl_ctx.drawImage(
             laso.outline,
             source.x, source.y, source.w, source.h,
             target.x, target.y, target.w, target.h
         );
-        cs_ctx.imageSmoothingEnabled = previous_smoothing;
+        cl_ctx.imageSmoothingEnabled = previous_smoothing;
         laso.preview_bounds = new Rekt(target.x, target.y, target.w, target.h);
     }
     else {
-        cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
+        cl_ctx.clearRect(0, 0, canvas_laso.width, canvas_laso.height);
         const drawing_has_outline = laso?.drawing?.points.length >= 3;
         if (laso?.selected && laso.drawing?.operation !== 'set' && !drawing_has_outline)
-            cs_ctx.drawImage(laso.outline, 0, 0);
+            cl_ctx.drawImage(laso.outline, 0, 0);
         if (laso)
             laso.preview_bounds = null;
     }
     if (laso?.drawing) {
         const { points, operation, smooth } = laso.drawing;
         if (points.length > 1) {
-            cs_ctx.beginPath();
-            laso_trace_closed_path(cs_ctx, points, smooth);
-            cs_ctx.fillStyle = operation === 'sub'
+            cl_ctx.beginPath();
+            laso_trace_closed_path(cl_ctx, points, smooth);
+            cl_ctx.fillStyle = operation === 'sub'
                 ? 'rgba(255, 48, 80, 0.22)'
                 : 'rgba(0, 128, 255, 0.22)';
-            cs_ctx.fill();
+            cl_ctx.fill();
             if (points.length >= 3)
                 laso_render_drawing_outline(points, smooth, operation);
             else {
@@ -3044,8 +3044,8 @@ function laso_render() {
                 laso_render_selection_border(
                     points, smooth, 'black', 4 * border_unit, border_unit, 4 * border_unit
                 );
-                cs_ctx.lineDashOffset = 0;
-                cs_ctx.setLineDash([]);
+                cl_ctx.lineDashOffset = 0;
+                cl_ctx.setLineDash([]);
             }
         }
     }
