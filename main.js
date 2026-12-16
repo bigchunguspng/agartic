@@ -2861,7 +2861,56 @@ function laso_history_redo() {
     laso_rebuild_mask();
     laso_history_update_ui();
 }
+function laso_render_selection_border(points, smooth, color, offset, width, dash) {
+    if (drawing_mode !== HIS_PENCIL) {
+        cs_ctx.lineWidth = width;
+        cs_ctx.setLineDash([dash, dash]);
+        cs_ctx.lineDashOffset = offset;
+        cs_ctx.strokeStyle = color;
+        cs_ctx.beginPath();
+        laso_trace_closed_path(cs_ctx, points, smooth);
+        cs_ctx.stroke();
+        return;
+    }
+
+    let canvas = laso.outline_work;
+    if (!canvas || canvas.width !== canvas_selx.width || canvas.height !== canvas_selx.height)
+        canvas = laso.outline_work = laso_new_mask();
+    const ctx = canvas.getContext('2d');
+    let min_x = Infinity, min_y = Infinity, max_x = -Infinity, max_y = -Infinity;
+    for (const point of points) {
+        min_x = Math.min(min_x, point.x);
+        min_y = Math.min(min_y, point.y);
+        max_x = Math.max(max_x, point.x);
+        max_y = Math.max(max_y, point.y);
+    }
+    const padding = Math.ceil(width + 1);
+    const x = Math.max(0, Math.floor(min_x - padding));
+    const y = Math.max(0, Math.floor(min_y - padding));
+    const right = Math.min(canvas.width, Math.ceil(max_x + padding));
+    const bottom = Math.min(canvas.height, Math.ceil(max_y + padding));
+    const w = right - x, h = bottom - y;
+    if (w <= 0 || h <= 0) return;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(x, y, w, h);
+    ctx.lineWidth = width;
+    ctx.setLineDash([dash, dash]);
+    ctx.lineDashOffset = offset;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    laso_trace_closed_path(ctx, points, smooth);
+    ctx.stroke();
+    const image_data = ctx.getImageData(x, y, w, h);
+    for (let i = 3; i < image_data.data.length; i += 4)
+        image_data.data[i] = image_data.data[i] >= 128 ? 255 : 0;
+    ctx.putImageData(image_data, x, y);
+    cs_ctx.drawImage(canvas, x, y, w, h, x, y, w, h);
+}
 function laso_render() {
+    const image_rendering = drawing_mode === HIS_PENCIL ? 'pixelated' : '';
+    if (canvas_selx.style.imageRendering !== image_rendering)
+        canvas_selx.style.imageRendering = image_rendering;
     const transforming = laso?.selected && laso.transform_bounds
         && (laso.is_dragging || laso.is_resizing);
     if (transforming && laso.drawing?.operation !== 'set') {
@@ -2896,14 +2945,12 @@ function laso_render() {
                 : 'rgba(0, 128, 255, 0.22)';
             cs_ctx.fill();
             const border_unit = Math.max(1, 1 / cw_scale);
-            cs_ctx.lineWidth = border_unit;
-            cs_ctx.setLineDash([4 * border_unit, 4 * border_unit]);
-            cs_ctx.lineDashOffset = 0;
-            cs_ctx.strokeStyle = 'white';
-            cs_ctx.stroke();
-            cs_ctx.lineDashOffset = 4 * border_unit;
-            cs_ctx.strokeStyle = 'black';
-            cs_ctx.stroke();
+            laso_render_selection_border(
+                points, smooth, 'white', 0, border_unit, 4 * border_unit
+            );
+            laso_render_selection_border(
+                points, smooth, 'black', 4 * border_unit, border_unit, 4 * border_unit
+            );
             cs_ctx.lineDashOffset = 0;
             cs_ctx.setLineDash([]);
         }
