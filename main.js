@@ -2560,6 +2560,7 @@ function laso_create() {
         outline: null,
         outline_work: null,
         selected: false,
+        preview_bounds: null,
         bounds: null,
         curr: null,
     };
@@ -2823,9 +2824,26 @@ function laso_history_redo() {
     laso_history_update_ui();
 }
 function laso_render() {
-    cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
-    if (laso?.selected && laso.drawing?.operation !== 'set') {
-        cs_ctx.drawImage(laso.outline, 0, 0);
+    const transforming = laso?.selected && laso.transform_bounds
+        && (laso.is_dragging || laso.is_resizing);
+    if (transforming && laso.drawing?.operation !== 'set') {
+        const previous = laso.preview_bounds ?? laso.transform_bounds;
+        cs_ctx.clearRect(previous.x - 1, previous.y - 1, previous.w + 2, previous.h + 2);
+        const source = laso.transform_bounds;
+        const target = laso.curr;
+        cs_ctx.drawImage(
+            laso.outline,
+            source.x, source.y, source.w, source.h,
+            target.x, target.y, target.w, target.h
+        );
+        laso.preview_bounds = new Rekt(target.x, target.y, target.w, target.h);
+    }
+    else {
+        cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
+        if (laso?.selected && laso.drawing?.operation !== 'set')
+            cs_ctx.drawImage(laso.outline, 0, 0);
+        if (laso)
+            laso.preview_bounds = null;
     }
     if (laso?.drawing) {
         const { points, operation, smooth } = laso.drawing;
@@ -2928,11 +2946,6 @@ function laso_create_transform_action() {
         crop: { x: 0, y: 0, w: cw_true_w, h: cw_true_h },
     };
 }
-function laso_apply_transform() {
-    const action = laso_create_transform_action();
-    if (action) laso_rebuild_mask(action, false);
-    else laso_rebuild_mask(undefined, false);
-}
 function laso_move_edit(e) {
     if (!laso || !(laso.is_dragging || laso.is_resizing)) return;
     if (laso.is_dragging && laso.mod_drag_canvas) return cw_drag();
@@ -2945,7 +2958,7 @@ function laso_move_edit(e) {
         const { x, y, w, h } = laso.curr;
         laso.curr = laso_interact_resize(cc, x, y, w, h);
     }
-    laso_apply_transform();
+    laso_render();
 }
 function laso_pointer_start(e) {
     if (tool_active !== tool_laso || e.button !== 0 || touch_gesture_active) return;
