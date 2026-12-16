@@ -880,6 +880,7 @@ let drawing = null;
 let color = 'black';
 let thickness = 2;
 let thickness_temp;
+let brush_cursor_hide_timeout;
 let drawing_mode_i = 0;
 let drawing_mode = drawing_modes[drawing_mode_i];
 let drawing_smooth = true;
@@ -1175,15 +1176,16 @@ function cd_fill_rect(rect, color) {
     history_write({ type: HIS_RECT, rect, color });
 }
 
-function set_thickness(value) {
+function set_thickness(value, preview = true) {
     thickness = math_clamp(1, 999, value);
     in_thickness.value = thickness;
-    if (navigator.maxTouchPoints > 0) // is mobile -> show size preview
+    if (preview && navigator.maxTouchPoints > 0) // is mobile -> show size preview
     {
         brush_cursor.classList.add('temp-display');
         mouse.x = window.innerWidth  / 2;
         mouse.y = window.innerHeight / 2;
-        debounce(() => brush_cursor.classList.remove('temp-display'), 300);
+        clearTimeout(brush_cursor_hide_timeout);
+        brush_cursor_hide_timeout = setTimeout(() => brush_cursor.classList.remove('temp-display'), 300);
     }
     if (brush_cursor.style.display !== 'none')
         brush_cursor_RENDER();
@@ -3567,7 +3569,7 @@ SETUP_HOOKS_POST();
     cw_init_size();
     cp_color_inputs_update_both(color);
     load_tool();
-    set_thickness(2);
+    set_thickness(2, false);
     history_load();
 }
 //#endregion

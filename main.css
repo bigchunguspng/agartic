@@ -714,6 +714,9 @@ input[type="color"] {
 }
 
 @media (pointer: coarse) {
+    #brush_cursor.drawing.on-canvas:not(.temp-display) {
+        display: none;
+    }
     #canvas-wrapper .selection .handle {
         --size: 16px;
         --safe-size: 36px;
