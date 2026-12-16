@@ -2577,6 +2577,9 @@ function laso_create() {
         mask: laso_new_mask(),
         outline: null,
         outline_work: null,
+        drawing_work: null,
+        drawing_preview_width: 0,
+        drawing_preview_height: 0,
         outline_unit: null,
         selected: false,
         preview_bounds: null,
@@ -2628,6 +2631,8 @@ function laso_update_cursor(ctrl_key = false) {
 function laso_cancel_drawing() {
     if (!laso?.drawing) return;
     laso.drawing = null;
+    laso.drawing_preview_width = 0;
+    laso.drawing_preview_height = 0;
     laso_history_update_ui();
     laso_render();
 }
@@ -2692,29 +2697,51 @@ function laso_create_outline(mask) {
         laso.outline = laso_new_mask();
     if (!laso.outline_work || laso.outline_work.width !== mask.width || laso.outline_work.height !== mask.height)
         laso.outline_work = laso_new_mask();
-    const eroded = laso.outline_work;
-    const border_unit = Math.max(1, 1 / cw_scale);
-    laso.outline_unit = border_unit;
-    const eroded_ctx = eroded.getContext('2d');
-    eroded_ctx.globalCompositeOperation = 'source-over';
-    eroded_ctx.clearRect(0, 0, eroded.width, eroded.height);
-    eroded_ctx.drawImage(mask, 0, 0);
-    eroded_ctx.globalCompositeOperation = 'destination-in';
-    for (const [x, y] of [
-        [-border_unit, 0], [border_unit, 0], [0, -border_unit], [0, border_unit],
-    ])
-        eroded_ctx.drawImage(mask, x, y);
-
     const outline = laso.outline;
     const outline_ctx = outline.getContext('2d');
     outline_ctx.globalCompositeOperation = 'source-over';
     outline_ctx.clearRect(0, 0, outline.width, outline.height);
     outline_ctx.drawImage(mask, 0, 0);
+    laso_make_outline(
+        outline, laso.outline_work, outline.width, outline.height,
+        0, 0, outline.width, outline.height
+    );
+    laso.outline_unit = Math.max(1, 1 / cw_scale);
+}
+function laso_make_outline(
+    outline, eroded, width, height, origin_x, origin_y, clear_width, clear_height
+) {
+    const border_unit = Math.max(1, 1 / cw_scale);
+    const eroded_ctx = eroded.getContext('2d');
+    eroded_ctx.globalCompositeOperation = 'source-over';
+    eroded_ctx.clearRect(0, 0, clear_width, clear_height);
+    eroded_ctx.drawImage(
+        outline, 0, 0, clear_width, clear_height,
+        0, 0, clear_width, clear_height
+    );
+    eroded_ctx.globalCompositeOperation = 'destination-in';
+    for (const [x, y] of [
+        [-border_unit, 0], [border_unit, 0], [0, -border_unit], [0, border_unit],
+    ])
+        eroded_ctx.drawImage(
+            outline, 0, 0, clear_width, clear_height,
+            x, y, clear_width, clear_height
+        );
+
+    const outline_ctx = outline.getContext('2d');
     outline_ctx.globalCompositeOperation = 'destination-out';
-    outline_ctx.drawImage(eroded, 0, 0);
+    outline_ctx.drawImage(
+        eroded, 0, 0, clear_width, clear_height,
+        0, 0, clear_width, clear_height
+    );
     outline_ctx.globalCompositeOperation = 'source-in';
-    outline_ctx.fillStyle = laso_get_border_pattern(border_unit);
-    outline_ctx.fillRect(0, 0, outline.width, outline.height);
+    const pattern = laso_get_border_pattern(border_unit);
+    if (origin_x || origin_y)
+        pattern.setTransform(new DOMMatrix([1, 0, 0, 1, -origin_x, -origin_y]));
+    outline_ctx.fillStyle = pattern;
+    outline_ctx.fillRect(0, 0, width, height);
+    if (origin_x || origin_y)
+        pattern.setTransform(new DOMMatrix());
     outline_ctx.globalCompositeOperation = 'source-over';
 }
 function laso_mask_bounds(mask, sharp = false) {
@@ -2861,6 +2888,68 @@ function laso_history_redo() {
     laso_rebuild_mask();
     laso_history_update_ui();
 }
+function laso_ensure_scratch_canvas(canvas, width, height) {
+    if (!canvas) canvas = document.createElement('canvas');
+    if (canvas.width < width) canvas.width = width;
+    if (canvas.height < height) canvas.height = height;
+    return canvas;
+}
+function laso_render_drawing_outline(points, smooth, operation) {
+    let min_x = Infinity, min_y = Infinity, max_x = -Infinity, max_y = -Infinity;
+    for (const point of points) {
+        min_x = Math.min(min_x, point.x);
+        min_y = Math.min(min_y, point.y);
+        max_x = Math.max(max_x, point.x);
+        max_y = Math.max(max_y, point.y);
+    }
+    if (operation !== 'set' && laso.selected && laso.bounds) {
+        min_x = Math.min(min_x, laso.bounds.x);
+        min_y = Math.min(min_y, laso.bounds.y);
+        max_x = Math.max(max_x, laso.bounds.x + laso.bounds.w);
+        max_y = Math.max(max_y, laso.bounds.y + laso.bounds.h);
+    }
+
+    const border_unit = Math.max(1, 1 / cw_scale);
+    const padding = Math.ceil(border_unit + 1);
+    const left = Math.max(0, Math.floor(min_x - padding));
+    const top = Math.max(0, Math.floor(min_y - padding));
+    const right = Math.min(cw_true_w, Math.ceil(max_x + padding));
+    const bottom = Math.min(cw_true_h, Math.ceil(max_y + padding));
+    const width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0) return;
+
+    const clear_width = Math.max(width, laso.drawing_preview_width) + padding * 2;
+    const clear_height = Math.max(height, laso.drawing_preview_height) + padding * 2;
+    laso.outline_work = laso_ensure_scratch_canvas(laso.outline_work, clear_width, clear_height);
+    laso.drawing_work = laso_ensure_scratch_canvas(laso.drawing_work, clear_width, clear_height);
+    const mask_ctx = laso.outline_work.getContext('2d');
+    mask_ctx.globalCompositeOperation = 'source-over';
+    mask_ctx.clearRect(0, 0, clear_width, clear_height);
+    if (operation !== 'set' && laso.selected)
+        mask_ctx.drawImage(laso.mask, left, top, width, height, 0, 0, width, height);
+    mask_ctx.globalCompositeOperation = operation === 'sub' ? 'destination-out' : 'source-over';
+    mask_ctx.save();
+    mask_ctx.translate(-left, -top);
+    mask_ctx.beginPath();
+    laso_trace_closed_path(mask_ctx, points, smooth);
+    mask_ctx.fillStyle = 'white';
+    mask_ctx.fill();
+    mask_ctx.restore();
+    mask_ctx.globalCompositeOperation = 'source-over';
+    if (drawing_mode === HIS_PENCIL) {
+        const image_data = mask_ctx.getImageData(0, 0, width, height);
+        for (let i = 3; i < image_data.data.length; i += 4)
+            image_data.data[i] = image_data.data[i] >= 128 ? 255 : 0;
+        mask_ctx.putImageData(image_data, 0, 0);
+    }
+    laso_make_outline(
+        laso.outline_work, laso.drawing_work, width, height,
+        left, top, clear_width, clear_height
+    );
+    cs_ctx.drawImage(laso.outline_work, 0, 0, width, height, left, top, width, height);
+    laso.drawing_preview_width = width;
+    laso.drawing_preview_height = height;
+}
 function laso_render_selection_border(points, smooth, color, offset, width, dash) {
     if (drawing_mode !== HIS_PENCIL) {
         cs_ctx.lineWidth = width;
@@ -2930,7 +3019,8 @@ function laso_render() {
     }
     else {
         cs_ctx.clearRect(0, 0, canvas_selx.width, canvas_selx.height);
-        if (laso?.selected && laso.drawing?.operation !== 'set')
+        const drawing_has_outline = laso?.drawing?.points.length >= 3;
+        if (laso?.selected && laso.drawing?.operation !== 'set' && !drawing_has_outline)
             cs_ctx.drawImage(laso.outline, 0, 0);
         if (laso)
             laso.preview_bounds = null;
@@ -2944,15 +3034,19 @@ function laso_render() {
                 ? 'rgba(255, 48, 80, 0.22)'
                 : 'rgba(0, 128, 255, 0.22)';
             cs_ctx.fill();
-            const border_unit = Math.max(1, 1 / cw_scale);
-            laso_render_selection_border(
-                points, smooth, 'white', 0, border_unit, 4 * border_unit
-            );
-            laso_render_selection_border(
-                points, smooth, 'black', 4 * border_unit, border_unit, 4 * border_unit
-            );
-            cs_ctx.lineDashOffset = 0;
-            cs_ctx.setLineDash([]);
+            if (points.length >= 3)
+                laso_render_drawing_outline(points, smooth, operation);
+            else {
+                const border_unit = Math.max(1, 1 / cw_scale);
+                laso_render_selection_border(
+                    points, smooth, 'white', 0, border_unit, 4 * border_unit
+                );
+                laso_render_selection_border(
+                    points, smooth, 'black', 4 * border_unit, border_unit, 4 * border_unit
+                );
+                cs_ctx.lineDashOffset = 0;
+                cs_ctx.setLineDash([]);
+            }
         }
     }
     laso_render_frame();
@@ -3103,6 +3197,8 @@ function laso_pointer_end(e) {
         laso_update_drawing_operation(e?.altKey);
         const { points, operation, smooth } = laso.drawing;
         laso.drawing = null;
+        laso.drawing_preview_width = 0;
+        laso.drawing_preview_height = 0;
         if (points.length >= 3) {
             laso_history_commit({
                 type: 'path',
