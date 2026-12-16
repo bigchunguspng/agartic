@@ -233,7 +233,7 @@ function SETUP_PANEL() {
         butt_inv_col  .title = 'Invert color';
         butt_sel_inv  .title = 'Invert color';
         butt_sel_del  .title = 'Delete';
-        butt_dw_mode  .title = 'Toggle brush/pencil';
+        butt_dw_mode  .title = 'Toggle sharpness';
         butt_smooth   .title = 'Toggle smoothing';
         in_thickness  .title = 'Thickness';
         input_cp_col  .title = 'Color';
@@ -1248,6 +1248,8 @@ function drawing_roll_drawing_mode() {
         const pencil = drawing_mode === HIS_PENCIL;
         brush_cursor.style.borderRadius = pencil ? '0' : '50%';
         shape.classList.toggle('round', !pencil);
+        if (tool_active === tool_laso && laso)
+            laso_rebuild_mask();
     }
 }
 function drawing_toggle_smoothing() {
@@ -1266,15 +1268,13 @@ function SETUP_DRAWING() {
     document.addEventListener('pointercancel',  drawing_stop);
     document.addEventListener('keydown', e => {
         if (anyInp()) return;
-        if (key_is(e, 's^a') && (drawing_enabled || tool_active === tool_laso)) {
-            bind(e, butt_smooth, drawing_toggle_smoothing);
-            return;
-        }
-        if (!drawing_enabled) return;
+        if (!drawing_enabled && tool_active !== tool_laso) return;
+        if      (key_is(e, 's^a')) bind(e, butt_smooth,  drawing_toggle_smoothing);
+        else if (key_is(e, 'z'  )) bind(e, butt_dw_mode, drawing_roll_drawing_mode);
+        else if (!drawing_enabled) return;
         if      (key_is(e, 'w^S')) bind(e, butt_bs_more, () => thickness_more(e));
         else if (key_is(e, 's^S')) bind(e, butt_bs_less, () => thickness_less(e));
         else if (key_is(e, 'z^s')) fx_click(inputs_brush, 0) || in_thickness.focus() || e.preventDefault();
-        else if (key_is(e, 'z'  )) bind(e, butt_dw_mode, drawing_roll_drawing_mode);
     });
     in_thickness.addEventListener('focus', () => {
         thickness_temp = thickness;
@@ -2688,19 +2688,26 @@ function laso_create_outline(mask) {
     outline_ctx.fillRect(0, 0, outline.width, outline.height);
     outline_ctx.globalCompositeOperation = 'source-over';
 }
-function laso_mask_bounds(mask) {
+function laso_mask_bounds(mask, sharp = false) {
     const { width, height } = mask;
-    const data = mask.getContext('2d').getImageData(0, 0, width, height).data;
+    const ctx = mask.getContext('2d');
+    const image_data = ctx.getImageData(0, 0, width, height);
+    const data = image_data.data;
     let min_x = width, min_y = height, max_x = -1, max_y = -1;
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            if (!data[(y * width + x) * 4 + 3]) continue;
+            const alpha_index = (y * width + x) * 4 + 3;
+            if (sharp)
+                data[alpha_index] = data[alpha_index] >= 128 ? 255 : 0;
+            if (!data[alpha_index]) continue;
             min_x = Math.min(min_x, x);
             min_y = Math.min(min_y, y);
             max_x = Math.max(max_x, x);
             max_y = Math.max(max_y, y);
         }
     }
+    if (sharp)
+        ctx.putImageData(image_data, 0, 0);
     return max_x < min_x ? null : new Rekt(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1);
 }
 function laso_transform_rect(rect, transform) {
@@ -2780,7 +2787,7 @@ function laso_rebuild_mask(preview_action, update_bounds = true) {
     }
     laso.mask = mask;
     if (update_bounds) {
-        laso.bounds = laso_mask_bounds(mask);
+        laso.bounds = laso_mask_bounds(mask, drawing_mode === HIS_PENCIL);
         laso.selected = !!laso.bounds || !!(laso.is_dragging || laso.is_resizing);
         if (laso.bounds && !laso.is_dragging && !laso.is_resizing)
             laso.curr = new Rekt(laso.bounds.x, laso.bounds.y, laso.bounds.w, laso.bounds.h);
@@ -2833,11 +2840,14 @@ function laso_render() {
         cs_ctx.clearRect(previous.x - 1, previous.y - 1, previous.w + 2, previous.h + 2);
         const source = laso.transform_bounds;
         const target = laso.curr;
+        const previous_smoothing = cs_ctx.imageSmoothingEnabled;
+        cs_ctx.imageSmoothingEnabled = drawing_mode !== HIS_PENCIL;
         cs_ctx.drawImage(
             laso.outline,
             source.x, source.y, source.w, source.h,
             target.x, target.y, target.w, target.h
         );
+        cs_ctx.imageSmoothingEnabled = previous_smoothing;
         laso.preview_bounds = new Rekt(target.x, target.y, target.w, target.h);
     }
     else {
