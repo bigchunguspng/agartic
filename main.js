@@ -2554,8 +2554,23 @@ const laso_history = [];
 let   laso_history_index = 0;
 let   laso, laso_mode = 'add';
 let   laso_zoom_scale;
+let   laso_zoom_update_timeout;
 
 function laso_zoom_update() {
+    if (laso_zoom_scale === cw_scale) return;
+    if (!laso) {
+        laso_zoom_scale = cw_scale;
+        return;
+    }
+    if (navigator.maxTouchPoints > 0) {
+        clearTimeout(laso_zoom_update_timeout);
+        laso_zoom_update_timeout = setTimeout(laso_zoom_refresh, 100);
+        return;
+    }
+    laso_zoom_refresh();
+}
+
+function laso_zoom_refresh() {
     if (laso_zoom_scale === cw_scale) return;
     const border_unit = Math.max(1, 1 / cw_scale);
     const previous_unit = laso_zoom_scale == null
