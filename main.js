@@ -93,6 +93,7 @@ const butt_rect_dp  = document.getElementById('butt_rect_dp');
 const butt_rect_no  = document.getElementById('butt_rect_no');
 const butt_sel_inv  = document.getElementById('butt_sel_inv');
 const butt_sel_del  = document.getElementById('butt_sel_del');
+const butt_sel_fil  = document.getElementById('butt_sel_fill');
 const butt_laso_add = document.getElementById('butt_laso_add');
 const butt_laso_sub = document.getElementById('butt_laso_sub');
 const butt_laso_set = document.getElementById('butt_laso_set');
@@ -233,6 +234,7 @@ function SETUP_PANEL() {
         butt_inv_col  .title = 'Invert color';
         butt_sel_inv  .title = 'Invert color';
         butt_sel_del  .title = 'Delete';
+        butt_sel_fil  .title = 'Fill';
         butt_dw_mode  .title = 'Toggle sharpness';
         butt_smooth   .title = 'Toggle smoothing';
         in_thickness  .title = 'Thickness';
@@ -2244,6 +2246,7 @@ function rect_selected_buttons_toggle_off(b) {
     butt_rect_dp.classList.toggle('off', b);
     butt_sel_inv.classList.toggle('off', b);
     butt_sel_del.classList.toggle('off', b);
+    butt_sel_fil.classList.toggle('off', b);
     butt_rect_no.classList.toggle('off', b);
 }
 function rect_RENDER_selection() {
@@ -2471,9 +2474,17 @@ function selection_delete() {
         rect_cancel_selection();
     }
     else if (laso?.selected) {
-        laso_clear_pixels(laso.mask);
+        laso_fill_pixels(laso.mask, 'white');
         selection_write_canvas_history();
         laso_cancel_selection();
+    }
+}
+function selection_fill() {
+    if (rect?.selected)
+        cd_fill_rect(rect.curr, color);
+    else if (laso?.selected) {
+        laso_fill_pixels(laso.mask, color);
+        selection_write_canvas_history();
     }
 }
 function selection_paste_in_place(extract) {
@@ -2524,6 +2535,7 @@ function SETUP_RECT() {
     butt_rect_dp.onclick = () => selection_paste_in_place(false);
     butt_sel_inv.onclick =       selection_invert_color;
     butt_sel_del.onclick =       selection_delete;
+    butt_sel_fil.onclick =      selection_fill;
     document.addEventListener('pointerdown',  rect_selection_interaction_start);
     document.addEventListener('pointermove',  rect_selection_interact);
     document.addEventListener('pointerup',    rect_selection_interaction_end);
@@ -2536,6 +2548,8 @@ function SETUP_RECT() {
             else if (key_is(e, 'd^c'   )) bind(e, butt_rect_dp, () => selection_paste_in_place(false));
             else if (key_is(e, 'v'     )) bind(e, butt_sel_inv,       selection_invert_color);
             else if (key_is(e, 'd^s'   )) bind(e, butt_sel_del,       selection_delete);
+            else if (key_is(e, 'f'     ) && selection_is_selected())
+                bind(e, butt_sel_fil, selection_fill);
         }
     });
     document.addEventListener('copy', e => {
@@ -3304,16 +3318,16 @@ function laso_selection_copy() {
     const selection = laso_selection_canvas();
     if (selection) cd_copy_canvas_to_clipboard(selection.canvas, 'fx-copied-part');
 }
-function laso_clear_pixels(mask) {
-    const white = document.createElement('canvas');
-    white.width = cw_true_w;
-    white.height = cw_true_h;
-    const ctx = white.getContext('2d');
-    ctx.fillStyle = 'white';
+function laso_fill_pixels(mask, fill_color) {
+    const fill = document.createElement('canvas');
+    fill.width = cw_true_w;
+    fill.height = cw_true_h;
+    const ctx = fill.getContext('2d');
+    ctx.fillStyle = fill_color;
     ctx.fillRect(0, 0, cw_true_w, cw_true_h);
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(mask, 0, 0);
-    cd_ctx.drawImage(white, 0, 0);
+    cd_ctx.drawImage(fill, 0, 0);
 }
 function selection_write_canvas_history() {
     canvas_draw.toBlob(blob => {
@@ -3329,7 +3343,7 @@ function laso_selection_paste_in_place(extract) {
     selection.canvas.toBlob(blob => {
         if (!blob) return show_error('Failed to create the laso selection image.', 'laso selection');
         if (extract) {
-            laso_clear_pixels(mask);
+            laso_fill_pixels(mask, 'white');
             selection_write_canvas_history();
         }
         laso_cancel_selection();
@@ -3345,7 +3359,7 @@ function laso_selection_cut() {
     if (!laso?.selected) return;
     const mask = laso_clone_mask(laso.mask);
     laso_selection_copy();
-    laso_clear_pixels(mask);
+    laso_fill_pixels(mask, 'white');
     selection_write_canvas_history();
     laso_cancel_selection();
 }
